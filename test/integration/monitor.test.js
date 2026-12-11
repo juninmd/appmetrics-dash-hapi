@@ -92,8 +92,11 @@ describe('Monitor Integration', function () {
         console.log = origLog;
     });
 
+    // monitor() engole erros em try/catch: a rota registrada é o sinal real de sucesso.
     it('should accept monitor with minimal options', function () {
         monitorServer({ server: mockServer });
+        expect(mockServer.route.calledOnce).to.be.true;
+        expect(mockServer.route.firstCall.args[0].path).to.equal('/appmetrics-dash/{param*}');
     });
 
     it('should accept monitor with all custom options', function () {
@@ -103,6 +106,8 @@ describe('Monitor Integration', function () {
             title: 'My Metrics',
             docs: 'https://example.com'
         });
+        expect(mockServer.route.calledOnce).to.be.true;
+        expect(mockServer.route.firstCall.args[0].path).to.equal('/custom/{param*}');
     });
 
     it('should set up default route when no url specified', function () {
