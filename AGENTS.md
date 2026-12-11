@@ -4,7 +4,7 @@ appmetrics-dash-hapi: a Hapi.js adaptation of appmetrics-dash. It serves a dashb
 
 ## Stack
 
-- Node.js 18 (`.node-version`), Hapi.js, pnpm 10 (`packageManager`, `pnpm-lock.yaml`).
+- Node.js 22 (`.node-version`), Hapi.js, pnpm 10 (`packageManager`, `pnpm-lock.yaml`).
 - Lint and format: ESLint (`.eslintrc.json`), Prettier (`.prettierrc`).
 - Tests: Mocha (unit, integration, security under `test/`), nyc for coverage.
 
