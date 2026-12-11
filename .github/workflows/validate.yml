@@ -16,4 +16,4 @@ jobs:
   check:
     uses: juninmd/base-actions/.github/workflows/reusable-validate.yml@main
     with:
-      node-version: '18'
+      node-version: '22'

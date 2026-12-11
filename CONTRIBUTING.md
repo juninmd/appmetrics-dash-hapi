@@ -43,7 +43,7 @@ This project uses GitHub Actions for continuous integration:
 
 ### Pipeline Stages
 1. **Lint** - ESLint and Prettier checks, dependency audit
-2. **Test** - Unit + integration tests across Node 16/18/20, coverage upload
+2. **Test** - Unit + integration tests across Node 20/22, coverage upload
 3. **Security** - Snyk vulnerability scanning, CodeQL analysis
 4. **Build** - Package verification
 5. **Deploy** - Automated npm publish on main branch pushes

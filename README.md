@@ -57,8 +57,8 @@ The bundled `example/app.js` uses the pre-Hapi-17 constructors (`server.connecti
 |---|---|
 | Hapi | `hapi@18.1.0` (exact pin) |
 | Static file plugin | `inert@5.1.3` (exact pin) |
-| Node.js | `engines: { "node": ">=8.0.0" }` |
-| Node.js used in CI | 16, 18 and 20 (test matrix); `NODE_VERSION` and `.node-version` are 18 |
+| Node.js | `engines: { "node": ">=20" }` (nyc@18 requires 20 or newer) |
+| Node.js used in CI | 20 and 22 (test matrix); `NODE_VERSION`, `.node-version` and `validate.yml` are 22 |
 
 What actually happens on Hapi 18.1.0, verified against the code in this repository:
 
