@@ -45,7 +45,7 @@ describe('appmetrics-dash-hapi', () => {
         listenerStub = {
             on: sinon.stub()
         };
-        registerStub = sinon.stub().callsArgWith(1, null);
+        registerStub = sinon.stub().resolves();
 
         serverStub = {
             register: registerStub,
@@ -66,16 +66,16 @@ describe('appmetrics-dash-hapi', () => {
         delete require.cache[require.resolve('../index')];
     });
 
-    it('should export a monitor function', () => {
+    it('should export a monitor function', async () => {
         expect(moduleExports).to.have.property('monitor');
         expect(moduleExports.monitor).to.be.a('function');
     });
 
-    it('should call server.register when monitor is called', () => {
-        registerStub.callsArgWith(1, null);
+    it('should call server.register when monitor is called', async () => {
+        registerStub.resolves();
         const { appmetrics } = createMockAppmetrics();
 
-        moduleExports.monitor({
+        await moduleExports.monitor({
             server: serverStub,
             appmetrics: appmetrics,
             socketIo: socketIoFunc
@@ -84,12 +84,12 @@ describe('appmetrics-dash-hapi', () => {
         expect(registerStub.calledOnce).to.be.true;
     });
 
-    it('should log error and return early when server.register fails', () => {
+    it('should log error and return early when server.register fails', async () => {
         const testError = new Error('Registration failed');
-        registerStub.callsArgWith(1, testError);
+        registerStub.rejects(testError);
         const { appmetrics } = createMockAppmetrics();
 
-        moduleExports.monitor({
+        await moduleExports.monitor({
             server: serverStub,
             appmetrics: appmetrics,
             socketIo: socketIoFunc
@@ -99,11 +99,11 @@ describe('appmetrics-dash-hapi', () => {
         expect(consoleLogStub.firstCall.args[0]).to.equal(testError);
     });
 
-    it('should configure route with default path', () => {
-        registerStub.callsArgWith(1, null);
+    it('should configure route with default path', async () => {
+        registerStub.resolves();
         const { appmetrics } = createMockAppmetrics();
 
-        moduleExports.monitor({
+        await moduleExports.monitor({
             server: serverStub,
             appmetrics: appmetrics,
             socketIo: socketIoFunc
@@ -114,11 +114,11 @@ describe('appmetrics-dash-hapi', () => {
         expect(routeStub.firstCall.args[0].path).to.equal('/appmetrics-dash/{param*}');
     });
 
-    it('should serve the appmetrics-dash public directory without listing', () => {
-        registerStub.callsArgWith(1, null);
+    it('should serve the appmetrics-dash public directory without listing', async () => {
+        registerStub.resolves();
         const { appmetrics } = createMockAppmetrics();
 
-        moduleExports.monitor({
+        await moduleExports.monitor({
             server: serverStub,
             appmetrics: appmetrics,
             socketIo: socketIoFunc
@@ -130,12 +130,12 @@ describe('appmetrics-dash-hapi', () => {
         expect(handler.listing).to.be.false;
     });
 
-    it('should use custom url option for route', () => {
-        registerStub.callsArgWith(1, null);
+    it('should use custom url option for route', async () => {
+        registerStub.resolves();
         const { appmetrics } = createMockAppmetrics();
 
         const customUrl = '/custom-dash/{param*}';
-        moduleExports.monitor({
+        await moduleExports.monitor({
             server: serverStub,
             url: customUrl,
             appmetrics: appmetrics,
@@ -156,14 +156,14 @@ describe('appmetrics-dash-hapi', () => {
                 on: sinon.stub()
             };
             ioStub.on.withArgs('connection').callsArgWith(1, socketStub);
-            registerStub.callsArgWith(1, null);
+            registerStub.resolves();
 
             const mocks = createMockAppmetrics();
             appmetrics = mocks.appmetrics;
             monitoring = mocks.monitoring;
         });
 
-        it('should emit environment and title on socket connection', () => {
+        it('should emit environment and title on socket connection', async () => {
             const envData = {
                 'command.line': 'node app.js',
                 'environment.HOSTNAME': 'test-host',
@@ -172,7 +172,7 @@ describe('appmetrics-dash-hapi', () => {
             };
             monitoring.getEnvironment.returns(envData);
 
-            moduleExports.monitor({
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -183,8 +183,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(socketStub.emit.calledWith('status')).to.be.true;
         });
 
-        it('should re-emit static data on connected event', () => {
-            moduleExports.monitor({
+        it('should re-emit static data on connected event', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -200,8 +200,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(socketStub.emit.calledWith('status')).to.be.true;
         });
 
-        it('should enable profiling on enableprofiling event', () => {
-            moduleExports.monitor({
+        it('should enable profiling on enableprofiling event', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -214,8 +214,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(ioStub.emit.calledWith('status')).to.be.true;
         });
 
-        it('should disable profiling on disableprofiling event', () => {
-            moduleExports.monitor({
+        it('should disable profiling on disableprofiling event', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -228,8 +228,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(ioStub.emit.calledWith('status')).to.be.true;
         });
 
-        it('should handle nodereport when node-report is not available', () => {
-            moduleExports.monitor({
+        it('should handle nodereport when node-report is not available', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -244,10 +244,10 @@ describe('appmetrics-dash-hapi', () => {
             expect(args.error).to.equal('node reporting not available');
         });
 
-        it('should handle heapdump event', () => {
+        it('should handle heapdump event', async () => {
             appmetrics.writeSnapshot.callsArgWith(0, null, 'heap.heapdump');
 
-            moduleExports.monitor({
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -267,7 +267,7 @@ describe('appmetrics-dash-hapi', () => {
 
         beforeEach(() => {
             clock = sinon.useFakeTimers();
-            registerStub.callsArgWith(1, null);
+            registerStub.resolves();
             const mocks = createMockAppmetrics();
             appmetrics = mocks.appmetrics;
             monitoring = mocks.monitoring;
@@ -277,8 +277,8 @@ describe('appmetrics-dash-hapi', () => {
             clock.restore();
         });
 
-        it('should emit data on each monitoring event via setInterval', () => {
-            moduleExports.monitor({
+        it('should emit data on each monitoring event via setInterval', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -296,8 +296,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(ioStub.emit.calledWith('memory')).to.be.true;
         });
 
-        it('should properly aggregate HTTP events', () => {
-            moduleExports.monitor({
+        it('should properly aggregate HTTP events', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -317,8 +317,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(data.longest).to.equal(200);
         });
 
-        it('should aggregate probe events (MongoDB, Express, etc.)', () => {
-            moduleExports.monitor({
+        it('should aggregate probe events (MongoDB, Express, etc.)', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -337,8 +337,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(data).to.have.lengthOf(2);
         });
 
-        it('should register all probe monitoring event handlers', () => {
-            moduleExports.monitor({
+        it('should register all probe monitoring event handlers', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -350,8 +350,8 @@ describe('appmetrics-dash-hapi', () => {
             });
         });
 
-        it('should compute CPU mean values', () => {
-            moduleExports.monitor({
+        it('should compute CPU mean values', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -369,8 +369,8 @@ describe('appmetrics-dash-hapi', () => {
             expect(data.systemMean).to.be.closeTo(0.3, 0.0000001);
         });
 
-        it('should emit http-urls aggregated data', () => {
-            moduleExports.monitor({
+        it('should emit http-urls aggregated data', async () => {
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc
@@ -393,10 +393,10 @@ describe('appmetrics-dash-hapi', () => {
     });
 
     describe('http-urls memory bound', () => {
-        it('keeps at most MAX_TRACKED_URLS entries and evicts the least-hit URL first', () => {
+        it('keeps at most MAX_TRACKED_URLS entries and evicts the least-hit URL first', async () => {
             const clock = sinon.useFakeTimers();
             const mocks = createMockAppmetrics();
-            moduleExports.monitor({
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: mocks.appmetrics,
                 socketIo: socketIoFunc
@@ -417,10 +417,10 @@ describe('appmetrics-dash-hapi', () => {
             expect(data.find(d => d.url === '/busy').hits).to.equal(2);
         });
 
-        it('evicts the URL with the fewest hits when no URL has a single hit', () => {
+        it('evicts the URL with the fewest hits when no URL has a single hit', async () => {
             const clock = sinon.useFakeTimers();
             const mocks = createMockAppmetrics();
-            moduleExports.monitor({
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: mocks.appmetrics,
                 socketIo: socketIoFunc
@@ -452,7 +452,7 @@ describe('appmetrics-dash-hapi', () => {
 
         beforeEach(() => {
             clock = sinon.useFakeTimers();
-            registerStub.callsArgWith(1, null);
+            registerStub.resolves();
             const mocks = createMockAppmetrics();
             appmetrics = mocks.appmetrics;
             monitoring = mocks.monitoring;
@@ -462,10 +462,10 @@ describe('appmetrics-dash-hapi', () => {
             clock.restore();
         });
 
-        it('should aggregate GC duration and max heap used', () => {
+        it('should aggregate GC duration and max heap used', async () => {
             sinon.stub(process, 'uptime').returns(10);
 
-            moduleExports.monitor({
+            await moduleExports.monitor({
                 server: serverStub,
                 appmetrics: appmetrics,
                 socketIo: socketIoFunc

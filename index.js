@@ -102,7 +102,8 @@ function sanitizeError(err) {
 
 function addSecurityHeaders(server) {
     if (!server || typeof server.ext !== 'function') return;
-    server.ext('onPreResponse', function (request, reply) {
+    // Hapi 17+ lifecycle: the second argument is the toolkit `h`, and continuing is `h.continue`
+    server.ext('onPreResponse', function (request, h) {
         const response = request.response;
         if (response && response.isBoom) {
             Object.assign(response.output.headers, getSecurityHeaders());
@@ -110,7 +111,7 @@ function addSecurityHeaders(server) {
         if (response && response.headers) {
             Object.assign(response.headers, getSecurityHeaders());
         }
-        return reply.continue();
+        return h.continue;
     });
 }
 
@@ -474,17 +475,19 @@ module.exports.monitor = function (options) {
     if (!options || !options.server) {
         throw new Error('A valid options object with a server property is required');
     }
-    options.server.register(Inert, function (error) {
-        if (error) {
+    // Hapi 17+ register() returns a promise; the dashboard route needs Inert's handler decorator first
+    return options.server.register(Inert).then(
+        function () {
+            try {
+                monitor(options);
+            } catch (err) {
+                debug('Failed to initialize monitor: %s', sanitizeError(err));
+            }
+        },
+        function (error) {
             console.log(error);
-            return;
         }
-        try {
-            monitor(options);
-        } catch (err) {
-            debug('Failed to initialize monitor: %s', sanitizeError(err));
-        }
-    });
+    );
 };
 
 module.exports.MAX_TRACKED_URLS = MAX_TRACKED_URLS;

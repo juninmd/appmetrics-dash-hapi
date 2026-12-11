@@ -31,7 +31,7 @@ describe('appmetrics-dash-hapi', function () {
     // monitor() faz `require('appmetrics')` em tempo de execucao, os mocks precisam
     // ser injetados explicitamente para o teste nao depender do modulo nativo.
     function monitorServer(options) {
-        mod.monitor(
+        return mod.monitor(
             Object.assign(
                 { appmetrics: mockAppmetrics, socketIo: mockSocketIo },
                 options
@@ -48,7 +48,7 @@ describe('appmetrics-dash-hapi', function () {
         emitCall[0]();
     }
 
-    beforeEach(function () {
+    beforeEach(async function () {
         connectionCb = null;
         socketEmitSpy = sinon.spy();
         ioEmitSpy = sinon.spy();
@@ -69,7 +69,7 @@ describe('appmetrics-dash-hapi', function () {
 
         mockServer = {
             route: sinon.stub(),
-            register: sinon.stub().callsFake(function (plugins, cb) { cb(); }),
+            register: sinon.stub().resolves(),
             listener: mockListener
         };
 
@@ -96,53 +96,53 @@ describe('appmetrics-dash-hapi', function () {
     });
 
     describe('module setup', function () {
-        it('should export monitor function', function () {
+        it('should export monitor function', async function () {
             expect(mod).to.have.property('monitor');
             expect(mod.monitor).to.be.a('function');
         });
 
-        it('should register Inert plugin via server.register', function () {
-            monitorServer({ server: mockServer });
+        it('should register Inert plugin via server.register', async function () {
+            await monitorServer({ server: mockServer });
             expect(mockServer.register.calledOnce).to.be.true;
             expect(mockServer.register.firstCall.args[0]).to.deep.equal(mockInert);
         });
 
-        it('should set up default route for appmetrics-dash', function () {
-            monitorServer({ server: mockServer });
+        it('should set up default route for appmetrics-dash', async function () {
+            await monitorServer({ server: mockServer });
             expect(mockServer.route.calledOnce).to.be.true;
             const route = mockServer.route.firstCall.args[0];
             expect(route.method).to.equal('GET');
             expect(route.path).to.equal('/appmetrics-dash/{param*}');
         });
 
-        it('should use custom URL when provided', function () {
-            monitorServer({ server: mockServer, url: '/custom/{param*}' });
+        it('should use custom URL when provided', async function () {
+            await monitorServer({ server: mockServer, url: '/custom/{param*}' });
             expect(mockServer.route.firstCall.args[0].path).to.equal('/custom/{param*}');
         });
 
-        it('should create socket.io connection with server listener', function () {
-            monitorServer({ server: mockServer });
+        it('should create socket.io connection with server listener', async function () {
+            await monitorServer({ server: mockServer });
             expect(mockSocketIo.calledOnce).to.be.true;
             expect(mockSocketIo.firstCall.args[0]).to.equal(mockListener);
         });
 
-        it('should start appmetrics monitoring', function () {
-            monitorServer({ server: mockServer });
+        it('should start appmetrics monitoring', async function () {
+            await monitorServer({ server: mockServer });
             expect(mockAppmetrics.monitor.calledOnce).to.be.true;
         });
 
-        it('should listen for newListener events on the server listener', function () {
-            monitorServer({ server: mockServer });
+        it('should listen for newListener events on the server listener', async function () {
+            await monitorServer({ server: mockServer });
             expect(mockListener.on.calledWith('newListener')).to.be.true;
         });
     });
 
     describe('socket.io connection handling', function () {
-        beforeEach(function () {
-            monitorServer({ server: mockServer });
+        beforeEach(async function () {
+            await monitorServer({ server: mockServer });
         });
 
-        it('should respond with environment data on socket connection', function () {
+        it('should respond with environment data on socket connection', async function () {
             const envData = {
                 'command.line': 'node index.js',
                 'environment.HOSTNAME': 'test-host',
@@ -152,7 +152,7 @@ describe('appmetrics-dash-hapi', function () {
             };
             mockMonitoring.getEnvironment.returns(envData);
             mod = buildMod();
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
 
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
@@ -163,7 +163,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(envJson.length).to.equal(4);
         });
 
-        it('should emit title with defaults when not specified', function () {
+        it('should emit title with defaults when not specified', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -174,9 +174,9 @@ describe('appmetrics-dash-hapi', function () {
             expect(titleJson.docs).to.include('developer.ibm.com');
         });
 
-        it('should use custom title and docs when provided', function () {
+        it('should use custom title and docs when provided', async function () {
             mod = buildMod();
-            monitorServer({ server: mockServer, title: 'My Metrics', docs: 'https://docs.com' });
+            await monitorServer({ server: mockServer, title: 'My Metrics', docs: 'https://docs.com' });
 
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
@@ -186,7 +186,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(JSON.parse(titleCall[1]).docs).to.equal('https://docs.com');
         });
 
-        it('should re-emit static data on connected event', function () {
+        it('should re-emit static data on connected event', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -198,7 +198,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(envCalls.length).to.equal(2);
         });
 
-        it('should emit profiling_enabled false initially', function () {
+        it('should emit profiling_enabled false initially', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -206,7 +206,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(JSON.parse(statusCall[1]).profiling_enabled).to.be.false;
         });
 
-        it('should handle enableprofiling event', function () {
+        it('should handle enableprofiling event', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -216,7 +216,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(mockMonitoring.enable.calledWith('profiling')).to.be.true;
         });
 
-        it('should broadcast status change on enableprofiling', function () {
+        it('should broadcast status change on enableprofiling', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -227,7 +227,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(JSON.parse(ioEmitSpy.args.find(a => a[0] === 'status')[1]).profiling_enabled).to.be.true;
         });
 
-        it('should handle disableprofiling event', function () {
+        it('should handle disableprofiling event', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -237,12 +237,12 @@ describe('appmetrics-dash-hapi', function () {
             expect(mockMonitoring.disable.calledWith('profiling')).to.be.true;
         });
 
-        it('should handle heapdump event', function () {
+        it('should handle heapdump event', async function () {
             mockAppmetrics.writeSnapshot.callsFake(function (cb) {
                 cb(null, 'heap-12345.heapsnapshot');
             });
             mod = buildMod();
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
 
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
@@ -254,7 +254,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(heapEmit[1].location).to.include('heap-12345.heapsnapshot');
         });
 
-        it('should handle nodereport when module unavailable', function () {
+        it('should handle nodereport when module unavailable', async function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
@@ -265,10 +265,10 @@ describe('appmetrics-dash-hapi', function () {
             expect(reportEmit[1].error).to.equal('node reporting not available');
         });
 
-        it('should handle nodereport when module available', function () {
+        it('should handle nodereport when module available', async function () {
             mockMonitoring.getNodeReport = sinon.stub().returns({ getReport: sinon.stub().returns({ hello: 'world' }) });
             mod = buildMod();
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
 
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
@@ -282,11 +282,11 @@ describe('appmetrics-dash-hapi', function () {
     });
 
     describe('monitoring event handlers', function () {
-        beforeEach(function () {
-            monitorServer({ server: mockServer });
+        beforeEach(async function () {
+            await monitorServer({ server: mockServer });
         });
 
-        it('should register all monitoring event types', function () {
+        it('should register all monitoring event types', async function () {
             const events = [
                 'cpu', 'memory', 'gc', 'profiling', 'loop',
                 'http', 'https', 'http-outbound', 'https-outbound',
@@ -298,7 +298,7 @@ describe('appmetrics-dash-hapi', function () {
             });
         });
 
-        it('should aggregate HTTP events and emit on interval', function () {
+        it('should aggregate HTTP events and emit on interval', async function () {
             const httpHandler = mockMonitoring.on.args.find(a => a[0] === 'http')[1];
             httpHandler({ duration: 100, url: '/test', time: Date.now() });
             httpHandler({ duration: 200, url: '/test', time: Date.now() + 100 });
@@ -310,14 +310,14 @@ describe('appmetrics-dash-hapi', function () {
             expect(httpData.longest).to.equal(200);
         });
 
-        it('should aggregate HTTPS events', function () {
+        it('should aggregate HTTPS events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'https')[1];
             handler({ duration: 50, url: '/secure', time: Date.now() });
             runEmitInterval();
             expect(ioEmitSpy.calledWith('https')).to.be.true;
         });
 
-        it('should aggregate multiple HTTPS events', function () {
+        it('should aggregate multiple HTTPS events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'https')[1];
             handler({ duration: 50, url: '/secure', time: 1 });
             handler({ duration: 150, url: '/secure2', time: 2 });
@@ -327,7 +327,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(data.longest).to.equal(150);
         });
 
-        it('should track https-urls with duplicate URLs', function () {
+        it('should track https-urls with duplicate URLs', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'https')[1];
             handler({ duration: 50, url: '/secure', time: Date.now() });
             handler({ duration: 100, url: '/secure', time: Date.now() + 100 });
@@ -338,14 +338,14 @@ describe('appmetrics-dash-hapi', function () {
             expect(secureUrl.longestResponseTime).to.equal(100);
         });
 
-        it('should aggregate http-outbound events', function () {
+        it('should aggregate http-outbound events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'http-outbound')[1];
             handler({ duration: 30, url: 'http://ex.com', time: Date.now() });
             runEmitInterval();
             expect(ioEmitSpy.calledWith('http-outbound')).to.be.true;
         });
 
-        it('should aggregate multiple http-outbound events', function () {
+        it('should aggregate multiple http-outbound events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'http-outbound')[1];
             handler({ duration: 30, url: 'http://ex.com', time: 1 });
             handler({ duration: 50, url: 'http://ex2.com', time: 2 });
@@ -355,14 +355,14 @@ describe('appmetrics-dash-hapi', function () {
             expect(data.longest).to.equal(50);
         });
 
-        it('should aggregate https-outbound events', function () {
+        it('should aggregate https-outbound events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'https-outbound')[1];
             handler({ duration: 40, url: 'https://ex.com', time: Date.now() });
             runEmitInterval();
             expect(ioEmitSpy.calledWith('https-outbound')).to.be.true;
         });
 
-        it('should aggregate multiple https-outbound events', function () {
+        it('should aggregate multiple https-outbound events', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'https-outbound')[1];
             handler({ duration: 40, url: 'https://ex.com', time: 1 });
             handler({ duration: 60, url: 'https://ex2.com', time: 2 });
@@ -372,7 +372,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(data.longest).to.equal(60);
         });
 
-        it('should track CPU data with mean calculations', function () {
+        it('should track CPU data with mean calculations', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'cpu')[1];
             handler({ process: 0.5, system: 0.3 });
             handler({ process: 0.7, system: 0.4 });
@@ -383,7 +383,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(cpuData.systemMean).to.equal(0.35);
         });
 
-        it('should track memory data', function () {
+        it('should track memory data', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'memory')[1];
             handler({ used: 500, total: 1000 });
             runEmitInterval();
@@ -391,10 +391,10 @@ describe('appmetrics-dash-hapi', function () {
             expect(data.used).to.equal(500);
         });
 
-        it('should track GC data with time summary', function () {
+        it('should track GC data with time summary', async function () {
             sinon.stub(process, 'uptime').returns(10);
             mod = buildMod();
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
 
             const handler = mockMonitoring.on.args.find(a => a[0] === 'gc')[1];
             handler({ duration: 50, used: 800 });
@@ -405,20 +405,20 @@ describe('appmetrics-dash-hapi', function () {
             expect(gcData.usedHeapAfterGCMax).to.equal(800);
         });
 
-        it('should emit profiling data immediately on event', function () {
+        it('should emit profiling data immediately on event', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'profiling')[1];
             handler({ data: 'profile' });
             expect(ioEmitSpy.calledWith('profiling')).to.be.true;
         });
 
-        it('should emit loop data', function () {
+        it('should emit loop data', async function () {
             const handler = mockMonitoring.on.args.find(a => a[0] === 'loop')[1];
             handler({ latency: 5 });
             runEmitInterval();
             expect(ioEmitSpy.calledWith('loop')).to.be.true;
         });
 
-        it('should aggregate and emit probe events', function () {
+        it('should aggregate and emit probe events', async function () {
             const mongoHandler = mockMonitoring.on.args.find(a => a[0] === 'mongo')[1];
             mongoHandler({ duration: 10, time: Date.now() });
             const expressHandler = mockMonitoring.on.args.find(a => a[0] === 'express')[1];
@@ -431,7 +431,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(probes[1].name).to.equal('Express');
         });
 
-        it('should aggregate all probe event types', function () {
+        it('should aggregate all probe event types', async function () {
             const events = {
                 socketio: 'Socket.IO',
                 redis: 'Redis',
@@ -450,7 +450,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(probes).to.have.length(Object.keys(events).length);
         });
 
-        it('should aggregate duplicate probe events', function () {
+        it('should aggregate duplicate probe events', async function () {
             const mongoHandler = mockMonitoring.on.args.find(a => a[0] === 'mongo')[1];
             mongoHandler({ duration: 10, time: Date.now() });
             mongoHandler({ duration: 30, time: Date.now() });
@@ -461,7 +461,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(probes[0].total).to.equal(2);
         });
 
-        it('should emit http-urls data for HTTP events', function () {
+        it('should emit http-urls data for HTTP events', async function () {
             const httpHandler = mockMonitoring.on.args.find(a => a[0] === 'http')[1];
             httpHandler({ duration: 100, url: '/a', time: Date.now() });
             httpHandler({ duration: 200, url: '/b', time: Date.now() });
@@ -469,7 +469,7 @@ describe('appmetrics-dash-hapi', function () {
             expect(ioEmitSpy.calledWith('http-urls')).to.be.true;
         });
 
-        it('should track http-urls with duplicate URLs', function () {
+        it('should track http-urls with duplicate URLs', async function () {
             const httpHandler = mockMonitoring.on.args.find(a => a[0] === 'http')[1];
             httpHandler({ duration: 100, url: '/popular', time: Date.now() });
             httpHandler({ duration: 200, url: '/popular', time: Date.now() + 100 });
@@ -482,15 +482,13 @@ describe('appmetrics-dash-hapi', function () {
     });
 
     describe('Inert registration errors', function () {
-        it('should log error and stop when Inert registration fails', function () {
+        it('should log error and stop when Inert registration fails', async function () {
             var loggedMsg;
             var origLog = console.log;
             console.log = function (msg) { loggedMsg = msg; };
 
-            mockServer.register = sinon.stub().callsFake(function (p, cb) {
-                cb(new Error('Plugin not found'));
-            });
-            monitorServer({ server: mockServer });
+            mockServer.register = sinon.stub().rejects(new Error('Plugin not found'));
+            await await monitorServer({ server: mockServer });
 
             expect(loggedMsg.message).to.equal('Plugin not found');
             expect(mockSocketIo.called).to.be.false;
@@ -503,8 +501,8 @@ describe('appmetrics-dash-hapi', function () {
     describe('newListener patching', function () {
         var handlers;
 
-        beforeEach(function () {
-            monitorServer({ server: mockServer });
+        beforeEach(async function () {
+            await monitorServer({ server: mockServer });
             handlers = mockListener.on.args.filter(function (a) { return a[0] === 'newListener'; }).map(function (a) { return a[1]; });
         });
 
@@ -522,7 +520,7 @@ describe('appmetrics-dash-hapi', function () {
             });
         });
 
-        it('should skip non-request events', function () {
+        it('should skip non-request events', async function () {
             handlers.forEach(function (handler) {
                 var listener = function () {};
                 listener.__dashboard_patched = false;
@@ -531,7 +529,7 @@ describe('appmetrics-dash-hapi', function () {
             });
         });
 
-        it('should skip already patched listeners', function () {
+        it('should skip already patched listeners', async function () {
             handlers.forEach(function (handler) {
                 var listener = function () {};
                 listener.__dashboard_patched = true;
@@ -545,33 +543,33 @@ describe('appmetrics-dash-hapi', function () {
             connectionCb(Object.assign({ emit: socketEmitSpy, on: sinon.stub() }, socket));
         }
 
-        it('should add security headers to plain and Boom responses on onPreResponse', function () {
+        it('should add security headers to plain and Boom responses on onPreResponse', async function () {
             mockServer.ext = sinon.stub();
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
             const handler = mockServer.ext.firstCall.args[1];
-            const reply = { continue: sinon.stub().returns('continued') };
+            const h = { continue: Symbol('continue') };
 
             const boom = { isBoom: true, output: { headers: {} } };
-            expect(handler({ response: boom }, reply)).to.equal('continued');
+            expect(handler({ response: boom }, h)).to.equal(h.continue);
             expect(boom.output.headers['X-Frame-Options']).to.equal('DENY');
 
             const plain = { headers: {} };
-            handler({ response: plain }, reply);
+            handler({ response: plain }, h);
             expect(plain.headers['X-Content-Type-Options']).to.equal('nosniff');
 
             // Both branches must send the full exported set, so a new header cannot be added to only one.
             expect(boom.output.headers).to.deep.equal(mod.getSecurityHeaders());
             expect(plain.headers).to.deep.equal(mod.getSecurityHeaders());
 
-            expect(handler({ response: null }, reply)).to.equal('continued');
+            expect(handler({ response: null }, h)).to.equal(h.continue);
         });
 
-        it('should skip security headers when the server has no ext()', function () {
-            expect(function () { monitorServer({ server: mockServer }); }).to.not.throw();
+        it('should skip security headers when the server has no ext()', async function () {
+            await await monitorServer({ server: mockServer });
         });
 
-        it('should disconnect clients that exceed the connection rate limit', function () {
-            monitorServer({ server: mockServer });
+        it('should disconnect clients that exceed the connection rate limit', async function () {
+            await monitorServer({ server: mockServer });
             const disconnect = sinon.stub();
             const address = '203.0.113.7';
             for (let i = 0; i < mod.CONNECTION_RATE_LIMIT; i++) {
@@ -584,15 +582,15 @@ describe('appmetrics-dash-hapi', function () {
             expect(disconnect.calledOnceWith(true)).to.be.true;
         });
 
-        it('should fall back to the request connection address and then to localhost', function () {
-            monitorServer({ server: mockServer });
+        it('should fall back to the request connection address and then to localhost', async function () {
+            await monitorServer({ server: mockServer });
             connect({ request: { connection: { remoteAddress: '198.51.100.9' } } });
             connect({});
             expect(socketEmitSpy.calledWith('environment')).to.be.true;
         });
 
-        it('should drop socket events outside the allowlist and forward allowed ones', function () {
-            monitorServer({ server: mockServer });
+        it('should drop socket events outside the allowlist and forward allowed ones', async function () {
+            await monitorServer({ server: mockServer });
             const onevent = sinon.stub();
             const socket = { emit: socketEmitSpy, on: sinon.stub(), onevent };
             connectionCb(socket);
@@ -608,9 +606,9 @@ describe('appmetrics-dash-hapi', function () {
             expect(onevent.calledTwice).to.be.true;
         });
 
-        it('should report a generic error when the heapdump fails', function () {
+        it('should report a generic error when the heapdump fails', async function () {
             mockAppmetrics.writeSnapshot.callsFake(function (cb) { cb(new Error('disk full /secret/path')); });
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
             const socket = { on: sinon.stub() };
             connect(socket);
             socket.on.args.find(a => a[0] === 'heapdump')[1]();
@@ -619,9 +617,9 @@ describe('appmetrics-dash-hapi', function () {
             expect(emit[1]).to.deep.equal({ error: 'Failed to generate heapdump' });
         });
 
-        it('should report a generic error when the node report fails', function () {
+        it('should report a generic error when the node report fails', async function () {
             mockMonitoring.getNodeReport = sinon.stub().returns({ getReport: sinon.stub().throws(new Error('boom')) });
-            monitorServer({ server: mockServer });
+            await monitorServer({ server: mockServer });
             const socket = { on: sinon.stub() };
             connect(socket);
             socket.on.args.find(a => a[0] === 'nodereport')[1]();

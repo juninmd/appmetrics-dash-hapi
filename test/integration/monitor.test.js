@@ -12,7 +12,7 @@ describe('Monitor Integration', function () {
     let mockServer;
     let mockListener;
 
-    beforeEach(function () {
+    beforeEach(async function () {
         mockSocketIo = sinon.stub();
         mockSocketIo.returns({
             emit: sinon.stub(),
@@ -23,7 +23,7 @@ describe('Monitor Integration', function () {
 
         mockServer = {
             route: sinon.stub(),
-            register: sinon.stub().callsFake(function (p, cb) { cb(); }),
+            register: sinon.stub().resolves(),
             listener: mockListener
         };
 
@@ -54,7 +54,7 @@ describe('Monitor Integration', function () {
     // monitor() resolve appmetrics/socket.io em tempo de execucao, entao o
     // proxyquire nao intercepta esses requires: injeta os mocks explicitamente.
     function monitorServer(options) {
-        mod.monitor(
+        return mod.monitor(
             Object.assign(
                 { appmetrics: mockAppmetrics, socketIo: mockSocketIo },
                 options
@@ -62,45 +62,43 @@ describe('Monitor Integration', function () {
         );
     }
 
-    it('should export monitor function', function () {
+    it('should export monitor function', async function () {
         expect(mod).to.have.property('monitor');
         expect(mod.monitor).to.be.a('function');
     });
 
-    it('should call server.register when monitor is invoked', function () {
-        monitorServer({ server: mockServer });
+    it('should call server.register when monitor is invoked', async function () {
+        await monitorServer({ server: mockServer });
         expect(mockServer.register.calledOnce).to.be.true;
     });
 
-    it('should initialize socket.io after plugin registration', function () {
-        monitorServer({ server: mockServer });
+    it('should initialize socket.io after plugin registration', async function () {
+        await monitorServer({ server: mockServer });
         expect(mockSocketIo.calledOnce).to.be.true;
         expect(mockSocketIo.firstCall.args[0]).to.equal(mockListener);
     });
 
-    it('should handle Inert registration failure without throwing', function () {
+    it('should handle Inert registration failure without throwing', async function () {
         var loggedMsg;
         var origLog = console.log;
         console.log = function (msg) { loggedMsg = msg; };
 
-        mockServer.register = sinon.stub().callsFake(function (p, cb) {
-            cb(new Error('Plugin not found'));
-        });
-        monitorServer({ server: mockServer });
+        mockServer.register = sinon.stub().rejects(new Error('Plugin not found'));
+        await monitorServer({ server: mockServer });
 
         expect(loggedMsg.message).to.equal('Plugin not found');
         console.log = origLog;
     });
 
     // monitor() engole erros em try/catch: a rota registrada é o sinal real de sucesso.
-    it('should accept monitor with minimal options', function () {
-        monitorServer({ server: mockServer });
+    it('should accept monitor with minimal options', async function () {
+        await monitorServer({ server: mockServer });
         expect(mockServer.route.calledOnce).to.be.true;
         expect(mockServer.route.firstCall.args[0].path).to.equal('/appmetrics-dash/{param*}');
     });
 
-    it('should accept monitor with all custom options', function () {
-        monitorServer({
+    it('should accept monitor with all custom options', async function () {
+        await monitorServer({
             server: mockServer,
             url: '/custom/{param*}',
             title: 'My Metrics',
@@ -110,25 +108,25 @@ describe('Monitor Integration', function () {
         expect(mockServer.route.firstCall.args[0].path).to.equal('/custom/{param*}');
     });
 
-    it('should set up default route when no url specified', function () {
-        monitorServer({ server: mockServer });
+    it('should set up default route when no url specified', async function () {
+        await monitorServer({ server: mockServer });
         expect(mockServer.route.firstCall.args[0].path).to.equal('/appmetrics-dash/{param*}');
     });
 
-    it('should set up custom route when url specified', function () {
-        monitorServer({ server: mockServer, url: '/custom/{param*}' });
+    it('should set up custom route when url specified', async function () {
+        await monitorServer({ server: mockServer, url: '/custom/{param*}' });
         expect(mockServer.route.firstCall.args[0].path).to.equal('/custom/{param*}');
     });
 
-    it('should support multiple server instances', function () {
+    it('should support multiple server instances', async function () {
         const mockServer2 = {
             route: sinon.stub(),
-            register: sinon.stub().callsFake(function (p, cb) { cb(); }),
+            register: sinon.stub().resolves(),
             listener: { on: sinon.stub() }
         };
 
-        monitorServer({ server: mockServer });
-        monitorServer({ server: mockServer2 });
+        await monitorServer({ server: mockServer });
+        await monitorServer({ server: mockServer2 });
 
         expect(mockServer.route.calledOnce).to.be.true;
         expect(mockServer2.route.calledOnce).to.be.true;

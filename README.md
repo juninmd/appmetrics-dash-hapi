@@ -10,8 +10,8 @@ The adapter is meant to register the dashboard's static assets, open a Socket.IO
 
 [![npm version](https://img.shields.io/npm/v/appmetrics-dash-hapi.svg)](https://www.npmjs.com/package/appmetrics-dash-hapi)
 
-> [!WARNING]
-> **The code at HEAD does not run on the Hapi version it declares.** `package.json` pins `hapi@18.1.0`, but `monitor()` still calls the Hapi 16 callback API (`server.register(plugin, callback)`) and uses the pre-17 `reply.continue()` response API. On Hapi 18 the first call throws before any route is registered; the response hook would fail with a 500 even if registration succeeded. Details and evidence are in [Compatibility](#compatibility).
+> [!NOTE]
+> Since this branch targets Hapi 18, `monitor()` is asynchronous: it returns a Promise that resolves once the dashboard route is registered. Await it before `server.start()`. See [Compatibility](#compatibility).
 
 ## Install
 
@@ -19,19 +19,15 @@ The adapter is meant to register the dashboard's static assets, open a Socket.IO
 npm install appmetrics-dash-hapi
 ```
 
-The npm registry serves version `1.0.5`, which is an older implementation pinned to `hapi@16.0.0` and `inert@4.2.1`. It is not the same code as this branch — see [Compatibility](#compatibility).
+The npm registry serves version `1.0.5`, which targets `hapi@16.0.0` and `inert@4.2.1`. It is not the same code as this branch, which targets Hapi 18 — see [Compatibility](#compatibility).
 
 ## Usage
-
-The call site is the same for both Hapi generations; only the adapter internals differ.
 
 ```js
 const Hapi = require('hapi');
 const { monitor } = require('appmetrics-dash-hapi');
 
-const server = new Hapi.Server({ port: 3000 });
-
-monitor({ server });
+const server = Hapi.server({ port: 3000 });
 
 server.route({
   method: 'GET',
@@ -39,17 +35,17 @@ server.route({
   handler: () => 'ok'
 });
 
-server.start()
-  .then(() => console.log(`Dashboard: ${server.info.uri}/appmetrics-dash/`))
-  .catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+(async () => {
+  await monitor({ server });
+  await server.start();
+  console.log(`Dashboard: ${server.info.uri}/appmetrics-dash/`);
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
 ```
 
-On the declared Hapi 18 this snippet stops at `monitor({ server })`. Fixing it requires porting the adapter, not changing the call.
-
-The bundled `example/app.js` uses the pre-Hapi-17 constructors (`server.connection({ port: 3000 })` and a `server.start(callback)`), so it is not a working example for Hapi 17+ either.
+The bundled `example/app.js` still uses the pre-Hapi-17 constructors (`server.connection(...)` and `server.start(callback)`), so it does not run on Hapi 18.
 
 ## Compatibility
 
@@ -60,14 +56,16 @@ The bundled `example/app.js` uses the pre-Hapi-17 constructors (`server.connecti
 | Node.js | `engines: { "node": ">=20" }` (nyc@18 requires 20 or newer) |
 | Node.js used in CI | 20 and 22 (test matrix); `NODE_VERSION`, `.node-version` and `validate.yml` are 22 |
 
-What actually happens on Hapi 18.1.0, verified against the code in this repository:
+Hapi 17+ changes the adapter relies on, now applied:
 
-1. **Registration throws.** `module.exports.monitor` calls `options.server.register(Inert, callback)`. Hapi 18's `register(plugins, options)` validates the second argument as an options object and throws `Invalid register options  "value" must be an object`. The dashboard route is never added, and the `try/catch` that would log a registration failure lives inside the callback that never runs.
-2. **The response hook throws.** `addSecurityHeaders()` registers `server.ext('onPreResponse', (request, reply) => reply.continue())`. Since Hapi 17, the handler receives `(request, h)`; `reply` is undefined, so every response becomes `500 Internal Server Error`.
+1. **Registration returns a Promise.** `monitor()` calls `server.register(Inert)` and returns the Promise. Hapi 18 rejects a callback passed as the second argument, so the old `register(plugin, callback)` form threw before any route was added.
+2. **The response hook uses the toolkit.** `addSecurityHeaders()` registers `server.ext('onPreResponse', (request, h) => h.continue)`. Since Hapi 17 the second argument is `h`, not `reply`.
 
-The test suite does not catch either problem: the unit and integration tests pass mock servers whose `register` accepts `(plugin, callback)` and whose `ext` is a stub. The security tests call `monitor()` only to assert that it throws when `server` is missing.
+Behavior change for callers: `monitor()` now returns a Promise, and the dashboard route exists only after it resolves. Callers that start the server must await it.
 
-The published `1.0.5` tarball is a different file: it pins `hapi@16.0.0`, `inert@4.2.1` and `appmetrics-dash@^3.4.0`, and its callback-style calls match Hapi 16. Treat the repository and the npm package as separate artifacts until the adapter is ported.
+The mock-based suites pass mock servers, so they cannot catch Hapi-version drift. `test/integration/hapi18.test.js` runs the adapter against a real Hapi 18 server with a stubbed `appmetrics`, and it is the check to watch for regressions.
+
+The published `1.0.5` tarball is a different file: it pins `hapi@16.0.0`, `inert@4.2.1` and `appmetrics-dash@^3.4.0`, and uses callback-style calls. Treat the repository and the npm package as separate artifacts.
 
 ## Options
 
@@ -80,13 +78,13 @@ The published `1.0.5` tarball is a different file: it pins `hapi@16.0.0`, `inert
 | `socketIo` | no | `require('socket.io')` | Factory called as `socketIo(server.listener)`; inject a compatible implementation in tests or when you already own the Socket.IO server. |
 | `appmetrics` | no | `require('appmetrics')` | Module with `monitor()` and `writeSnapshot()`; useful for stubbing the native addon. |
 
-`monitor()` returns nothing. It throws when the options object or `server` is missing:
+`monitor()` returns a Promise that resolves once the dashboard route is registered. It throws synchronously when the options object or `server` is missing:
 
 ```text
 A valid options object with a server property is required
 ```
 
-If registering `inert` fails in the callback-style API (for example, because the plugin is already registered), the error is printed with `console.log` and `monitor()` returns without a dashboard.
+If registering `inert` fails (for example, because the plugin is already registered), the error is printed with `console.log` and the Promise resolves without a dashboard route.
 
 ## What it serves
 
@@ -100,7 +98,7 @@ If registering `inert` fails in the callback-style API (for example, because the
 
 The adapter adds its own guards on top of whatever your Hapi server already does:
 
-- **Response headers.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `X-XSS-Protection: 1; mode=block` are added on both normal responses and Boom errors — via the Hapi 16 hook described in [Compatibility](#compatibility).
+- **Response headers.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `X-XSS-Protection: 1; mode=block` are added on both normal responses and Boom errors — via the `onPreResponse` hook described in [Compatibility](#compatibility).
 - **Socket connection limit.** 20 connections per client IP per 60-second window; above that the socket receives an error and is disconnected. The map is cleaned up on the same interval with `unref()`.
 - **Event allowlist.** Incoming socket events are limited to `connected`, `enableprofiling`, `disableprofiling`, `nodereport` and `heapdump`; anything else is dropped before reaching a handler.
 - **Route path sanitization.** `sanitizeUrlPath()` rejects traversal sequences and unsafe characters by falling back to the default path.
@@ -155,7 +153,7 @@ The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; th
 
 ## Limitations
 
-- **Version mismatch, not a runtime option.** HEAD cannot serve the dashboard on Hapi 18. The callbacks, `reply.continue()`, and the dependence on `server.listener` all come from the Hapi 16 era.
+- **Hapi 18 only.** The adapter targets Hapi 18 and depends on `server.listener`, which Hapi 18 still exposes.
 - **No auth layer.** Metrics, profiling and heap dumps are available to anyone who reaches the route.
 - **Live only.** No history, retention or persistence; buffers live in process memory and are reset on restart.
 - **Module-level state.** `io`, the latest events, aggregation buffers and the profiling flag are module variables, so two `monitor()` calls in one process share aggregation state.
