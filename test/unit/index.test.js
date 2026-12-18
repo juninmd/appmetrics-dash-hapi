@@ -135,6 +135,21 @@ describe('appmetrics-dash-hapi', function () {
             await monitorServer({ server: mockServer });
             expect(mockListener.on.calledWith('newListener')).to.be.true;
         });
+
+        it('should pass configured CORS options to socket.io', async function () {
+            await monitorServer({
+                server: mockServer,
+                cors: { origin: 'https://example.com', credentials: true }
+            });
+            expect(mockSocketIo.firstCall.args[1]).to.deep.equal({
+                cors: { methods: ['GET', 'POST'], origin: 'https://example.com', credentials: true }
+            });
+        });
+
+        it('should leave socket.io options undefined without a cors option', async function () {
+            await monitorServer({ server: mockServer });
+            expect(mockSocketIo.firstCall.args[1]).to.be.undefined;
+        });
     });
 
     describe('socket.io connection handling', function () {
@@ -258,6 +273,21 @@ describe('appmetrics-dash-hapi', function () {
             const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
             connectionCb(mockSocket);
 
+            const reportCb = mockSocket.on.args.find(a => a[0] === 'nodereport');
+            reportCb[1]();
+
+            const reportEmit = socketEmitSpy.args.find(a => a[0] === 'nodereport');
+            expect(reportEmit[1].error).to.equal('node reporting not available');
+        });
+
+        it('should not reuse a node report from a previous monitor call', async function () {
+            mockMonitoring.getNodeReport = sinon.stub().returns({ getReport: sinon.stub().returns({ hello: 'world' }) });
+            await monitorServer({ server: mockServer });
+            mockMonitoring.getNodeReport = undefined;
+            await monitorServer({ server: mockServer });
+
+            const mockSocket = { emit: socketEmitSpy, on: sinon.stub() };
+            connectionCb(mockSocket);
             const reportCb = mockSocket.on.args.find(a => a[0] === 'nodereport');
             reportCb[1]();
 

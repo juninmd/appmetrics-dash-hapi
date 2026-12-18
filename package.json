@@ -51,8 +51,8 @@
     "test:coverage": "nyc --reporter=lcov --reporter=text --reporter=text-summary mocha 'test/**/*.test.js' --timeout 10000",
     "pretest": "pnpm run lint",
     "build": "echo 'No build step required'",
-    "prepack": "yarn test:coverage",
-    "audit": "yarn audit --level high"
+    "prepack": "pnpm run test:coverage",
+    "audit": "pnpm audit --audit-level high"
   },
   "engines": {
     "node": ">=20"
