@@ -146,11 +146,12 @@ function monitor(options) {
     var appmetrics = options.appmetrics || require('appmetrics');
     var monitoring = appmetrics.monitor();
 
-    if (monitoring.getNodeReport) {
-        nodereport = monitoring.getNodeReport();
-    }
+    nodereport = monitoring.getNodeReport ? monitoring.getNodeReport() : null;
 
-    io = options.socketIo ? options.socketIo(server.listener) : require('socket.io')(server.listener);
+    var socketOptions = options.cors ? { cors: buildCorsOptions(options.cors) } : undefined;
+    io = options.socketIo
+        ? options.socketIo(server.listener, socketOptions)
+        : require('socket.io')(server.listener, socketOptions);
 
     addSecurityHeaders(server);
 

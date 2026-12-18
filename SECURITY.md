@@ -33,12 +33,14 @@ https://github.com/juninmd/appmetrics-dash-hapi/issues
 ### 4. CORS Configuration
 
 - Pass a `cors` option to `monitor()` to configure CORS for Socket.IO
-- Default: allow all origins
+- Without a `cors` option Socket.IO keeps its same-origin default
 - Wildcard origin with credentials is rejected as insecure
 
 ```js
-appmetrics.monitor({
-  server: server,
+const { monitor } = require('appmetrics-dash-hapi');
+
+await monitor({
+  server,
   cors: {
     origin: 'https://your-app.com',
     credentials: true,
@@ -62,9 +64,9 @@ The following headers are added to all responses:
 
 ### 7. Dependencies
 
-- Dependabot is configured for weekly automated dependency updates
-- Run `npm audit` regularly to check for vulnerabilities
-- Pin dependency versions in production
+- Dependency versions are pinned in `pnpm-lock.yaml`
+- Run `pnpm audit` regularly to check for vulnerabilities
+- CI runs a non-blocking audit plus the scheduled security scan workflow
 
 ### OWASP Top 10 Coverage
 
