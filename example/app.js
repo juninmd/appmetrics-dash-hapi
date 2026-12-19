@@ -1,20 +1,24 @@
+'use strict';
+
 const Hapi = require('hapi');
-const server = new Hapi.Server();
-server.connection({ port: 3000 });
+const { monitor } = require('../index');
 
-const appmetrics = require('../index');
-appmetrics.monitor({ server: server })
+const server = Hapi.server({ port: 3000 });
 
-server.register([], (err) => {
-    server.route({
-        method: 'GET',
-        path: '/batata',
-        handler: function (request, reply) {
-            reply('Hello!');
-        }
-    });
+server.route({
+    method: 'GET',
+    path: '/batata',
+    handler: function () {
+        return 'Hello!';
+    }
+});
 
-    server.start((err) => {
-        console.log(`Server running at: ${server.info.uri}`);
-    });
+(async () => {
+    await monitor({ server });
+    await server.start();
+    console.log(`Server running at: ${server.info.uri}`);
+    console.log(`Dashboard: ${server.info.uri}/appmetrics-dash/`);
+})().catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
 });

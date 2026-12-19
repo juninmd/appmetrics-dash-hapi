@@ -45,7 +45,7 @@ server.route({
 });
 ```
 
-The bundled `example/app.js` still uses the pre-Hapi-17 constructors (`server.connection(...)` and `server.start(callback)`), so it does not run on Hapi 18.
+The bundled `example/app.js` uses the same Hapi 18 async setup: it registers `monitor()`, starts the server on port 3000, and serves `GET /batata` plus the dashboard at `/appmetrics-dash/`. Run it with `node example/app.js` after a full `pnpm install` that builds the native `appmetrics` addon (the CI install uses `--ignore-scripts`, so the example needs a local build to run).
 
 ## Compatibility
 
@@ -105,7 +105,7 @@ The adapter adds its own guards on top of whatever your Hapi server already does
 
 There is **no authentication and no authorization** on the dashboard or the socket. Anyone who can reach the route can read process metrics, toggle profiling and request heap dumps. Put it behind your auth proxy or bind it to an internal interface; do not expose it on a public listener.
 
-The module also exports helpers: `sanitizeUrlPath`, `sanitizeError`, `isRateLimited`, `ALLOWED_SOCKET_EVENTS`, `CONNECTION_RATE_LIMIT`, `CONNECTION_WINDOW_MS`, `buildCorsOptions` and `getSecurityHeaders`. `buildCorsOptions()` is exported and tested but is **not** wired into `monitor()`; the adapter does not configure CORS for you.
+The module also exports helpers: `sanitizeUrlPath`, `sanitizeError`, `isRateLimited`, `ALLOWED_SOCKET_EVENTS`, `CONNECTION_RATE_LIMIT`, `CONNECTION_WINDOW_MS`, `buildCorsOptions` and `getSecurityHeaders`. `buildCorsOptions()` normalizes a Socket.IO `cors` option (including rejecting a wildcard origin with credentials); the adapter itself does not attach CORS middleware to your Hapi routes.
 
 ## Development
 
@@ -118,18 +118,17 @@ pnpm test:coverage    # nyc with 80% branch/line/function/statement gate on inde
 pnpm build            # no-op: echo 'No build step required'
 ```
 
-CI installs with `pnpm` (the repository commits `pnpm-lock.yaml` and declares `packageManager: pnpm@10.34.5`). The coverage gate applies to `index.js` only (`test/`, `example/` and `coverage/` are excluded). `pnpm format:check` currently fails on 11 pre-existing files, so CI reports it without blocking.
+CI installs with `pnpm` (the repository commits `pnpm-lock.yaml` and declares `packageManager: pnpm@10.34.5`). The coverage gate applies to `index.js` only (`test/`, `example/` and `coverage/` are excluded). `pnpm format:check` currently fails on 10 pre-existing files, so CI reports it without blocking.
 
 ## Tests and CI
 
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | push on `master`/`develop`, PR on `master` | Lint, non-blocking Prettier check and `pnpm audit`; tests with coverage gate on Node 20/22 with Codecov; Snyk scan (non-blocking); `pnpm build` plus artifact upload; `npm publish` only on a push to a `main` branch (never reached on `master`, so nothing is published automatically) |
-| `validate.yml` | PR, push on `master` | Shared validation from `juninmd/base-actions` with `node-version: '18'` |
+| `validate.yml` | PR, push on `master` | Shared validation from `juninmd/base-actions` with `node-version: '22'` |
 | `codeql.yml` | push on `master`/`develop`, PR on `master` | CodeQL for JavaScript |
 | `sast.yml` | push on `main`/`master`, manual | Shared SAST with `fail-semgrep: false` |
 | `security.yml` | push on `master`, weekly cron | Shared security scan |
-| `dependabot-auto-merge.yml` | `pull_request_target` | Auto-merge for Dependabot PRs when all checks pass |
 
 The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; the default branch is `master`, so publishing stays manual on purpose until the adapter is ported (see Compatibility).
 
@@ -156,10 +155,10 @@ The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; th
 - **Hapi 18 only.** The adapter targets Hapi 18 and depends on `server.listener`, which Hapi 18 still exposes.
 - **No auth layer.** Metrics, profiling and heap dumps are available to anyone who reaches the route.
 - **Live only.** No history, retention or persistence; buffers live in process memory and are reset on restart.
-- **Module-level state.** `io`, the latest events, aggregation buffers and the profiling flag are module variables, so two `monitor()` calls in one process share aggregation state.
-- **Memory growth without a consumer.** Per-URL timing data (`httpURLData`) accumulates for every distinct URL and is never pruned. Probe aggregates are reset after each 2-second emit.
+- **Module-level state.** `io`, the latest events, aggregation buffers, the rate-limit map and the profiling flag are module variables, so two `monitor()` calls in one process share aggregation state.
+- **Bounded per-URL tracking.** Per-URL timing data (`httpURLData`) keeps at most `MAX_TRACKED_URLS` (500) distinct URLs and evicts the least-hit entry first. The map is not reset between emit intervals, so `http-urls` reports cumulative stats since process start or entry eviction. Probe aggregates reset after each 2-second emit; CPU and GC summary totals accumulate for the process lifetime.
 - **Native dependency.** `appmetrics` is a native addon and must build for your Node version; that is also why the tests inject a stub.
-- **Unverified modern Node.** The declared engine is `>=8.0.0` and CI stops at Node 20; Node 22/24 are not covered by the repository's matrix.
+- **Node coverage.** `engines` declares `>=20`; CI tests Node 20 and 22, and `.node-version` pins local development to Node 22. Node 24 is not in the matrix.
 
 ## Links
 
