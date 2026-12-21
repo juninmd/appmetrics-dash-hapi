@@ -128,7 +128,8 @@ CI installs with `pnpm` (the repository commits `pnpm-lock.yaml` and declares `p
 | `validate.yml` | PR, push on `master` | Shared validation from `juninmd/base-actions` with `node-version: '22'` |
 | `codeql.yml` | push on `master`/`develop`, PR on `master` | CodeQL for JavaScript |
 | `sast.yml` | push on `main`/`master`, manual | Shared SAST with `fail-semgrep: false` |
-| `security.yml` | push on `master`, weekly cron | Shared security scan |
+| `security.yml` | push on `master`, manual | Shared security scan |
+| `comments-scan.yml` | issues, PRs, reviews, comments, manual | Shared scan for secrets in issues, PRs and comments |
 
 The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; the default branch is `master`, so publishing stays manual on purpose until the adapter is ported (see Compatibility).
 
