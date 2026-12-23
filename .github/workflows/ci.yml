@@ -73,11 +73,21 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Secrets nao podem ser lidos em `if:`; este passo expoe so se o token existe
+      # (true/false), para o Snyk ser pulado em vez de falhar, ex.: PR de fork.
+      - name: Check Snyk token
+        id: snyk-token
+        run: echo "present=${{ secrets.SNYK_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+      # Bloqueante: vulnerabilidade critica reprova o job. O limiar fica em `critical`
+      # porque o pacote legado `hapi` (sem versao corrigida) ainda traz achados `high`;
+      # baixar para `high` quando a migracao para `@hapi/hapi` (#40) entrar.
       - name: Run Snyk Security Scan
+        if: steps.snyk-token.outputs.present == 'true'
         uses: snyk/actions/node@11b673cfb4b0dc0d860a1323caa199d54950dcce # master
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
-        continue-on-error: true
+        with:
+          args: --severity-threshold=critical
 
   build:
     runs-on: ubuntu-latest
