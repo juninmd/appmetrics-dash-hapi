@@ -44,3 +44,4 @@ coverage/
 # Build artifacts
 dist/
 build/
+.nyc_output/

@@ -3,6 +3,9 @@
 const debug = require('debug')('appmetrics-dash');
 const Inert = require('inert');
 const path = require('path');
+// Loaded before appmetrics on purpose: its Socket.IO probe patches later requires and breaks on Socket.IO 4
+const socketIo = require('socket.io');
+const nodeMetrics = require('./lib/node-metrics');
 
 // Buffer 1 cpu, gc and memory event and aggregate other events
 var latestCPUEvent;
@@ -76,6 +79,21 @@ function sanitizeUrlPath(input) {
     return input;
 }
 
+// The dashboard page looks for Socket.IO below its own path, not at the server root
+function socketPath(routePath) {
+    return `${routePath.replace(/\/\{[^/]*\}$/, '').replace(/\/$/, '')}/socket.io`;
+}
+
+function loadAppmetrics() {
+    try {
+        return require('appmetrics');
+    } catch (err) {
+        console.warn('appmetrics-dash-hapi: native appmetrics addon not available, using Node.js built-in metrics');
+        debug('appmetrics not loaded: %s', sanitizeError(err));
+        return nodeMetrics;
+    }
+}
+
 function isRateLimited(ip) {
     const now = Date.now();
     const record = connectionAttempts.get(ip);
@@ -143,15 +161,14 @@ function monitor(options) {
 
     let server = options.server;
 
-    var appmetrics = options.appmetrics || require('appmetrics');
+    var appmetrics = options.appmetrics || loadAppmetrics();
     var monitoring = appmetrics.monitor();
 
     nodereport = monitoring.getNodeReport ? monitoring.getNodeReport() : null;
 
-    var socketOptions = options.cors ? { cors: buildCorsOptions(options.cors) } : undefined;
-    io = options.socketIo
-        ? options.socketIo(server.listener, socketOptions)
-        : require('socket.io')(server.listener, socketOptions);
+    var socketOptions = { path: socketPath(url) };
+    if (options.cors) socketOptions.cors = buildCorsOptions(options.cors);
+    io = (options.socketIo || socketIo)(server.listener, socketOptions);
 
     addSecurityHeaders(server);
 
@@ -493,6 +510,7 @@ module.exports.monitor = function (options) {
 
 module.exports.MAX_TRACKED_URLS = MAX_TRACKED_URLS;
 module.exports.sanitizeUrlPath = sanitizeUrlPath;
+module.exports.socketPath = socketPath;
 module.exports.sanitizeError = sanitizeError;
 module.exports.isRateLimited = isRateLimited;
 module.exports.ALLOWED_SOCKET_EVENTS = ALLOWED_SOCKET_EVENTS;
