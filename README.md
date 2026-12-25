@@ -20,6 +20,39 @@ A [Hapi](https://hapi.dev) adapter for [`appmetrics-dash`](https://github.com/Ru
 > [!NOTE]
 > Since this branch targets Hapi 18, `monitor()` is asynchronous: it returns a Promise that resolves once the dashboard route is registered. Await it before `server.start()`. See [Compatibility](#compatibility).
 
+## See it with traffic
+
+`example/shop.js` is a small shop API that sends requests to itself. The two screenshots on this page come from it.
+
+```sh
+git clone https://github.com/juninmd/appmetrics-dash-hapi.git
+cd appmetrics-dash-hapi
+pnpm install
+node example/shop.js      # PORT=8080 to change the port
+```
+
+```text
+appmetrics-dash-hapi: native appmetrics addon not available, using Node.js built-in metrics
+Dashboard: http://127.0.0.1:3000/appmetrics-dash/
+```
+
+The **Summary** tab lists hits, average and longest time per URL:
+
+<img src=".github/assets/screenshots/summary.png" alt="Summary tab: hits, average and longest response time of each shop route, next to the environment and the average CPU use" width="860" />
+
+## How it works
+
+```mermaid
+flowchart LR
+    App["Your Hapi server"] -->|"monitor({ server })"| Index["index.js"]
+    Index --> Route["GET /appmetrics-dash/<br/>page of appmetrics-dash"]
+    Index --> Socket["Socket.IO on the same port"]
+    Native["appmetrics addon"] -->|when it loads| Index
+    Builtin["lib/node-metrics.js"] -->|otherwise| Index
+    Socket -->|every 2 seconds| Browser["Browser"]
+    Route --> Browser
+```
+
 ## Install
 
 ```sh
@@ -53,39 +86,6 @@ server.route({
 ```
 
 The bundled `example/app.js` uses the same Hapi 18 async setup: it registers `monitor()`, starts the server on port 3000, and serves `GET /batata` plus the dashboard at `/appmetrics-dash/`. Run it with `node example/app.js` after `pnpm install`; the native addon is not needed (see [Where the metrics come from](#where-the-metrics-come-from)).
-
-### See it with traffic
-
-`example/shop.js` is a small shop API that sends requests to itself. The two screenshots on this page come from it.
-
-```sh
-git clone https://github.com/juninmd/appmetrics-dash-hapi.git
-cd appmetrics-dash-hapi
-pnpm install
-node example/shop.js      # PORT=8080 to change the port
-```
-
-```text
-appmetrics-dash-hapi: native appmetrics addon not available, using Node.js built-in metrics
-Dashboard: http://127.0.0.1:3000/appmetrics-dash/
-```
-
-The **Summary** tab lists hits, average and longest time per URL:
-
-<img src=".github/assets/screenshots/summary.png" alt="Summary tab: hits, average and longest response time of each shop route, next to the environment and the average CPU use" width="860" />
-
-## How it works
-
-```mermaid
-flowchart LR
-    App["Your Hapi server"] -->|"monitor({ server })"| Index["index.js"]
-    Index --> Route["GET /appmetrics-dash/<br/>page of appmetrics-dash"]
-    Index --> Socket["Socket.IO on the same port"]
-    Native["appmetrics addon"] -->|when it loads| Index
-    Builtin["lib/node-metrics.js"] -->|otherwise| Index
-    Socket -->|every 2 seconds| Browser["Browser"]
-    Route --> Browser
-```
 
 ## Compatibility
 
