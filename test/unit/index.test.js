@@ -142,13 +142,16 @@ describe('appmetrics-dash-hapi', function () {
                 cors: { origin: 'https://example.com', credentials: true }
             });
             expect(mockSocketIo.firstCall.args[1]).to.deep.equal({
+                path: '/appmetrics-dash/socket.io',
                 cors: { methods: ['GET', 'POST'], origin: 'https://example.com', credentials: true }
             });
         });
 
-        it('should leave socket.io options undefined without a cors option', async function () {
+        it('should serve socket.io below the dashboard, where its page looks for it', async function () {
             await monitorServer({ server: mockServer });
-            expect(mockSocketIo.firstCall.args[1]).to.be.undefined;
+            expect(mockSocketIo.firstCall.args[1]).to.deep.equal({ path: '/appmetrics-dash/socket.io' });
+            await monitorServer({ server: mockServer, url: '/ops/metrics/{param*}' });
+            expect(mockSocketIo.secondCall.args[1]).to.deep.equal({ path: '/ops/metrics/socket.io' });
         });
     });
 

@@ -43,8 +43,8 @@
     "socket.io-client": "^4.8.4"
   },
   "scripts": {
-    "lint": "eslint index.js test/",
-    "lint:fix": "eslint --fix index.js test/",
+    "lint": "eslint index.js lib/ test/",
+    "lint:fix": "eslint --fix index.js lib/ test/",
     "format": "prettier --write '**/*.js' '**/*.json' '**/*.md'",
     "format:check": "prettier --check '**/*.js' '**/*.json' '**/*.md'",
     "test": "mocha 'test/**/*.test.js' --timeout 10000",
@@ -60,7 +60,8 @@
   "nyc": {
     "all": true,
     "include": [
-      "index.js"
+      "index.js",
+      "lib/**/*.js"
     ],
     "exclude": [
       "test/",
