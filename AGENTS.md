@@ -1,49 +1,49 @@
 # AGENTS.md
 
-appmetrics-dash-hapi: a Hapi.js adaptation of appmetrics-dash. It serves a dashboard for Node.js application metrics. Main code is `index.js`; `example/app.js` shows the integration.
-
-## Stack
-
-- Node.js 22 (`.node-version`), Hapi.js, pnpm 10 (`packageManager`, `pnpm-lock.yaml`).
-- Lint and format: ESLint (`.eslintrc.json`), Prettier (`.prettierrc`).
-- Tests: Mocha (unit, integration, security under `test/`), nyc for coverage.
+`appmetrics-dash-hapi` serves the `appmetrics-dash` page from a Hapi server and streams process metrics to it over Socket.IO. It is a library: `index.js` is the only entry point, and `monitor()` is the public API.
 
 ## Commands
 
+pnpm only (`packageManager` pins the version, `pnpm-lock.yaml` is the lockfile). Node 22 locally, 20 and 22 in CI.
+
 ```bash
-pnpm install
-pnpm run lint            # eslint index.js test/
-pnpm run format:check    # prettier --check
-pnpm test                # lint (pretest) + mocha
-pnpm run test:coverage   # nyc + mocha, enforces 80% thresholds
+pnpm install                 # the native appmetrics addon is not built, and is not needed
+pnpm lint                    # ESLint; warnings are old, errors fail
+pnpm test                    # lint, then every Mocha suite
+pnpm test:coverage           # same suites with nyc; below 80% fails
+node example/shop.js         # dashboard with traffic at http://127.0.0.1:3000/appmetrics-dash/
 ```
 
-## Structure
+`pnpm format:check` fails on files that were never formatted. CI reports it without blocking; do not reformat the repository inside another change.
 
-- `index.js`: plugin entry point (the only file covered by nyc).
-- `example/`: usage example. Excluded from coverage.
-- `test/unit/`, `test/integration/`, `test/security.test.js`: tests.
-- `docs/readme/`: screenshots used by the README.
+## Where things are
+
+- `index.js`: route, socket, aggregation and security helpers.
+- `lib/node-metrics.js`: metrics from Node.js itself, used when the native addon does not load.
+- `example/app.js`: smallest integration. `example/shop.js`: demo behind the README screenshots.
+- `test/unit/`, `test/index.test.js`, `test/security.test.js`: suites with mocks.
+- `test/integration/`: real Hapi 18 server. A change in how Hapi is called is only proven here.
+- `.github/assets/screenshots/`: README images, captured from `example/shop.js`.
 
 ## Rules
 
-1. **Single responsibility.** Each module does one thing. Prefer small, reusable modules with clear inputs and outputs, and document their purpose.
-2. **KISS and YAGNI.** The simplest code that works. Do not add features that are not needed yet. Refactor when clarity is lost.
-3. **DRY.** Remove duplicated logic. Remove code that a change makes dead.
-4. **Size.** Each file has at most 180 lines of code. Split by responsibility when it grows.
-5. **Tests.** Unit and integration tests for new behavior. `AGENTS.md` asks for 85% coverage; `package.json` enforces 80% (see Gotchas).
-6. **Errors and logs.** Handle errors gracefully with informative messages. Log agent and metric behavior needed for diagnosis.
-7. **Security.** Every operation must be safe by default. Treat input as untrusted.
-8. **Dependencies.** Declare every external dependency explicitly, pin it through the lockfile, and track updates.
-9. **Versioning.** Semantic Versioning.
-10. **Review.** Changes are reviewed by at least one other developer before merge.
-11. **AI-generated code** is validated like any other code: lint, tests, and review.
+- Do not make `monitor()` reject or throw when the dashboard fails to start: the host application must keep running.
+- `monitor()` returns a Promise. Do not go back to the Hapi 16 callback style.
+- Do not add an event outside `ALLOWED_SOCKET_EVENTS`, and do not send request headers, query strings or environment variables to the browser. The dashboard has no login.
+- State in `index.js` is per process, not per `monitor()` call. New state needs a limit, like `MAX_TRACKED_URLS`.
+- Keep `hapi` and `inert` on their exact versions; moving to `@hapi/hapi` changes the contract (issue 40).
+- Never publish. `ci.yml` publishes to npm only from a `main` branch, which does not exist on purpose.
 
-## Gotchas
+## Style
 
-- **Coverage mismatch:** rule 5 asks for 85%, but `nyc` in `package.json` enforces 80% on branches, lines, functions, and statements. Confirm the target before changing thresholds.
-- `pretest` runs lint first, so `pnpm test` fails on lint errors.
-- `yarn audit` is used by the `audit` script; the project is pnpm-managed. Check which one you need before running it.
+Four spaces, single quotes, semicolons, `const`/`let` in new code. Tests use Mocha, Chai `expect` and Sinon:
+
+```js
+it('should accept valid path with wildcard', function () {
+    const result = sanitizeUrlPath('/my-dash/{param*}');
+    expect(result).to.equal('/my-dash/{param*}');
+});
+```
 
 <!-- base-actions-main-policy -->
 ## GitHub Actions — padrão obrigatório (@main)

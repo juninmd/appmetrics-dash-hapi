@@ -1,17 +1,57 @@
+<div align="center">
+
 # appmetrics-dash-hapi
 
-<p align="center">
-  <img src="docs/readme/hero.png" alt="Illustrative banner for appmetrics-dash-hapi (mockup with fictitious data)" width="100%">
-</p>
+**A live dashboard of your Node.js process, served by the Hapi server you already have.**<br/>
+One `await monitor({ server })`, and CPU, memory, heap, event loop and HTTP charts update every 2 seconds.
 
-**Hapi.js adapter for [`appmetrics-dash`](https://github.com/RuntimeTools/appmetrics-dash), built to serve the live Node.js metrics dashboard from inside an existing Hapi server.**
+[![npm version](https://img.shields.io/npm/v/appmetrics-dash-hapi.svg?style=flat-square)](https://www.npmjs.com/package/appmetrics-dash-hapi)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
 
-The adapter is meant to register the dashboard's static assets, open a Socket.IO channel on the server's listener, and stream CPU, memory, GC, event-loop, HTTP and probe metrics to the browser.
+<img src=".github/assets/screenshots/home.png" alt="Dashboard of the Shop API example: CPU, memory, heap and event loop on the left, HTTP response times and throughput on the right" width="860" />
 
-[![npm version](https://img.shields.io/npm/v/appmetrics-dash-hapi.svg)](https://www.npmjs.com/package/appmetrics-dash-hapi)
+</div>
+
+A [Hapi](https://hapi.dev) adapter for [`appmetrics-dash`](https://github.com/RuntimeTools/appmetrics-dash). It adds the dashboard page as a route, opens a Socket.IO channel on the same port and streams the metrics to the browser.
+
+> [!WARNING]
+> The dashboard has no login. Whoever reaches the route sees the metrics, so keep it on an internal address or behind your own authentication. See [Security behavior](#security-behavior).
 
 > [!NOTE]
 > Since this branch targets Hapi 18, `monitor()` is asynchronous: it returns a Promise that resolves once the dashboard route is registered. Await it before `server.start()`. See [Compatibility](#compatibility).
+
+## See it with traffic
+
+`example/shop.js` is a small shop API that sends requests to itself. The two screenshots on this page come from it.
+
+```sh
+git clone https://github.com/juninmd/appmetrics-dash-hapi.git
+cd appmetrics-dash-hapi
+pnpm install
+node example/shop.js      # PORT=8080 to change the port
+```
+
+```text
+appmetrics-dash-hapi: native appmetrics addon not available, using Node.js built-in metrics
+Dashboard: http://127.0.0.1:3000/appmetrics-dash/
+```
+
+The **Summary** tab lists hits, average and longest time per URL:
+
+<img src=".github/assets/screenshots/summary.png" alt="Summary tab: hits, average and longest response time of each shop route, next to the environment and the average CPU use" width="860" />
+
+## How it works
+
+```mermaid
+flowchart LR
+    App["Your Hapi server"] -->|"monitor({ server })"| Index["index.js"]
+    Index --> Route["GET /appmetrics-dash/<br/>page of appmetrics-dash"]
+    Index --> Socket["Socket.IO on the same port"]
+    Native["appmetrics addon"] -->|when it loads| Index
+    Builtin["lib/node-metrics.js"] -->|otherwise| Index
+    Socket -->|every 2 seconds| Browser["Browser"]
+    Route --> Browser
+```
 
 ## Install
 
@@ -131,38 +171,20 @@ pnpm test:coverage    # nyc with 80% branch/line/function/statement gate on inde
 pnpm build            # no-op: echo 'No build step required'
 ```
 
-CI installs with `pnpm` (the repository commits `pnpm-lock.yaml` and declares `packageManager: pnpm@10.34.5`). The coverage gate applies to `index.js` only (`test/`, `example/` and `coverage/` are excluded). `pnpm format:check` currently fails on 10 pre-existing files, so CI reports it without blocking.
+CI installs with `pnpm` (the repository commits `pnpm-lock.yaml` and declares `packageManager: pnpm@10.34.5`). The coverage gate applies to `index.js` only (`test/`, `example/` and `coverage/` are excluded). `pnpm format:check` currently fails on pre-existing files, so CI reports it without blocking.
 
 ## Tests and CI
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | push on `master`/`develop`, PR on `master` | Lint, non-blocking Prettier check and `pnpm audit`; tests with coverage gate on Node 20/22 with Codecov; Snyk scan (non-blocking); `pnpm build` plus artifact upload; `npm publish` only on a push to a `main` branch (never reached on `master`, so nothing is published automatically) |
+| `ci.yml` | push on `master`/`develop`, PR on `master` | Lint, non-blocking Prettier check and `pnpm audit`; tests with coverage gate on Node 20/22 with Codecov; Snyk scan (blocks on critical findings, skipped without a token); `pnpm build` plus artifact upload; `npm publish` only on a push to a `main` branch (never reached on `master`, so nothing is published automatically) |
 | `validate.yml` | PR, push on `master` | Shared validation from `juninmd/base-actions` with `node-version: '22'` |
 | `codeql.yml` | push on `master`/`develop`, PR on `master` | CodeQL for JavaScript |
 | `sast.yml` | push on `main`/`master`, manual | Shared SAST with `fail-semgrep: false` |
 | `security.yml` | push on `master`, manual | Shared security scan |
 | `comments-scan.yml` | issues, PRs, reviews, comments, manual | Shared scan for secrets in issues, PRs and comments |
 
-The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; the default branch is `master`, so publishing stays manual on purpose until the adapter is ported (see Compatibility).
-
-## Screenshots
-
-> [!NOTE]
-> **Illustrative mockups.** The screens below were rendered from HTML with fictitious data (Playwright). They are not captures of a real installation.
-
-<p align="center">
-  <img src="docs/readme/dashboard.png" alt="Live Node.js metrics — illustrative mockup with fictitious data" width="100%">
-  <br>
-  <sub>Live Node.js metrics — fictitious data.</sub>
-</p>
-
-<p align="center">
-  <img src="docs/readme/register.png" alt="Register the dashboard — illustrative mockup with fictitious data" width="100%">
-  <br>
-  <sub>Register the dashboard — fictitious data.</sub>
-</p>
-
+The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; the default branch is `master`, so publishing stays manual.
 
 ## Limitations
 
@@ -182,4 +204,4 @@ The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; th
 
 ## License
 
-`package.json` declares Apache-2.0, but the repository has **no `LICENSE` file**. The npm registry metadata for the published `1.0.5` reports ISC, so the two artifacts also disagree on licensing.
+[Apache-2.0](LICENSE), as declared in `package.json`. The dashboard page comes from `appmetrics-dash`, Copyright IBM Corp., also Apache-2.0. The npm metadata of the published `1.0.5` says ISC instead.
