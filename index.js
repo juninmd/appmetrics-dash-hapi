@@ -118,6 +118,11 @@ function sanitizeError(err) {
     return String(err).substring(0, 200);
 }
 
+// Module resolution errors append the whole require stack
+function firstLine(text) {
+    return text.split('\n')[0];
+}
+
 function addSecurityHeaders(server) {
     if (!server || typeof server.ext !== 'function') return;
     // Hapi 17+ lifecycle: the second argument is the toolkit `h`, and continuing is `h.continue`
@@ -499,7 +504,10 @@ module.exports.monitor = function (options) {
             try {
                 monitor(options);
             } catch (err) {
-                debug('Failed to initialize monitor: %s', sanitizeError(err));
+                // The app keeps running without the dashboard, but never silently: the usual cause is the
+                // native appmetrics addon missing for this Node version, invisible without DEBUG set.
+                console.error('appmetrics-dash-hapi: dashboard not started: %s', firstLine(sanitizeError(err)));
+                debug('Failed to initialize monitor: %s', (err && err.stack) || err);
             }
         },
         function (error) {
