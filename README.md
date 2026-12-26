@@ -97,7 +97,15 @@ npm aborts the whole install when the addon fails to compile. Skip the build wit
 A valid options object with a server property is required
 ```
 
-If registering `inert` fails (for example, because the plugin is already registered), the error is printed with `console.log` and the Promise resolves without a dashboard route.
+An application that already registered `inert` needs no change: the plugin is registered once per server. If registering it fails for another reason, the error is printed with `console.log` and the Promise resolves without a dashboard route.
+
+If the dashboard itself fails to start, the Promise also resolves, so your application keeps running, and the reason goes to `stderr`:
+
+```text
+appmetrics-dash-hapi: dashboard not started: Cannot find module './appmetrics'
+```
+
+The usual cause is the native `appmetrics` addon not being built for the current Node.js version. Set `DEBUG=appmetrics-dash` for the full stack.
 
 ## What it serves
 
