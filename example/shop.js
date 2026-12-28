@@ -3,7 +3,7 @@
 // A small shop API that sends requests to itself, so the dashboard has something to show.
 // Run: node example/shop.js   Port: PORT, or 3000. It listens on 127.0.0.1 only.
 const http = require('http');
-const Hapi = require('hapi');
+const Hapi = require('@hapi/hapi');
 const { monitor } = require('../index');
 
 const host = '127.0.0.1';

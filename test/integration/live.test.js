@@ -2,7 +2,7 @@
 
 // The dashboard as a browser uses it: real Hapi server, real Socket.IO client, metrics from Node.js itself.
 const http = require('http');
-const Hapi = require('hapi');
+const Hapi = require('@hapi/hapi');
 const { expect } = require('chai');
 const proxyquire = require('proxyquire');
 const sinon = require('sinon');

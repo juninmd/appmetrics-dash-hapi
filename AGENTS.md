@@ -22,7 +22,7 @@ node example/shop.js         # dashboard with traffic at http://127.0.0.1:3000/a
 - `lib/node-metrics.js`: metrics from Node.js itself, used when the native addon does not load.
 - `example/app.js`: smallest integration. `example/shop.js`: demo behind the README screenshots.
 - `test/unit/`, `test/index.test.js`, `test/security.test.js`: suites with mocks.
-- `test/integration/`: real Hapi 18 server. A change in how Hapi is called is only proven here.
+- `test/integration/`: real `@hapi/hapi` 21 and `hapi` 18 servers. A change in how Hapi is called is only proven here.
 - `.github/assets/screenshots/`: README images, captured from `example/shop.js`.
 
 ## Rules
@@ -31,7 +31,7 @@ node example/shop.js         # dashboard with traffic at http://127.0.0.1:3000/a
 - `monitor()` returns a Promise. Do not go back to the Hapi 16 callback style.
 - Do not add an event outside `ALLOWED_SOCKET_EVENTS`, and do not send request headers, query strings or environment variables to the browser. The dashboard has no login.
 - State in `index.js` is per process, not per `monitor()` call. New state needs a limit, like `MAX_TRACKED_URLS`.
-- Keep `hapi` and `inert` on their exact versions; moving to `@hapi/hapi` changes the contract (issue 40).
+- The adapter accepts a server from `@hapi/hapi` 21 or from `hapi` 18; keep both green. Keep `hapi` and `inert` on their exact versions: `@hapi/inert` 7 refuses Hapi 18 and would break who still uses it (issue 40).
 - Never publish. `ci.yml` publishes to npm only from a `main` branch, which does not exist on purpose.
 
 ## Style

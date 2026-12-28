@@ -18,7 +18,7 @@ A [Hapi](https://hapi.dev) adapter for [`appmetrics-dash`](https://github.com/Ru
 > The dashboard has no login. Whoever reaches the route sees the metrics, so keep it on an internal address or behind your own authentication. See [Security behavior](#security-behavior).
 
 > [!NOTE]
-> Since this branch targets Hapi 18, `monitor()` is asynchronous: it returns a Promise that resolves once the dashboard route is registered. Await it before `server.start()`. See [Compatibility](#compatibility).
+> Since this branch targets Hapi 17 and later, `monitor()` is asynchronous: it returns a Promise that resolves once the dashboard route is registered. Await it before `server.start()`. See [Compatibility](#compatibility).
 
 ## See it with traffic
 
@@ -59,12 +59,12 @@ flowchart LR
 npm install appmetrics-dash-hapi
 ```
 
-The npm registry serves version `1.0.5`, which targets `hapi@16.0.0` and `inert@4.2.1`. It is not the same code as this branch, which targets Hapi 18 — see [Compatibility](#compatibility).
+The npm registry serves version `1.0.5`, which targets `hapi@16.0.0` and `inert@4.2.1`. It is not the same code as this branch, which works with `@hapi/hapi` 21 and Hapi 18. See [Compatibility](#compatibility).
 
 ## Usage
 
 ```js
-const Hapi = require('hapi');
+const Hapi = require('@hapi/hapi');
 const { monitor } = require('appmetrics-dash-hapi');
 
 const server = Hapi.server({ port: 3000 });
@@ -85,16 +85,18 @@ server.route({
 });
 ```
 
-The bundled `example/app.js` uses the same Hapi 18 async setup: it registers `monitor()`, starts the server on port 3000, and serves `GET /batata` plus the dashboard at `/appmetrics-dash/`. Run it with `node example/app.js` after `pnpm install`; the native addon is not needed (see [Where the metrics come from](#where-the-metrics-come-from)).
+The bundled `example/app.js` uses the same async setup: it registers `monitor()`, starts the server on port 3000, and serves `GET /batata` plus the dashboard at `/appmetrics-dash/`. Run it with `node example/app.js` after `pnpm install`; the native addon is not needed (see [Where the metrics come from](#where-the-metrics-come-from)).
 
 ## Compatibility
 
 | Declared | Value |
 |---|---|
-| Hapi | `hapi@18.1.0` (exact pin) |
+| Hapi of the application | `@hapi/hapi` 21 (recommended) or `hapi@18.1.0` |
 | Static file plugin | `inert@5.1.3` (exact pin) |
 | Node.js | `engines: { "node": ">=20" }` (nyc@18 requires 20 or newer) |
 | Node.js used in CI | 20 and 22 (test matrix); `NODE_VERSION`, `.node-version` and `validate.yml` are 22 |
+
+The application creates the server and passes it to `monitor()`, so it chooses the Hapi version. Use `@hapi/hapi`: the old `hapi` package is deprecated, and on Node.js 22 and 24 `hapi@18.1.0` never answers a request to a path without a route, so the client waits until it times out. The dashboard itself works on both.
 
 Hapi 17+ changes the adapter relies on, now applied:
 
@@ -103,7 +105,7 @@ Hapi 17+ changes the adapter relies on, now applied:
 
 Behavior change for callers: `monitor()` now returns a Promise, and the dashboard route exists only after it resolves. Callers that start the server must await it.
 
-The mock-based suites pass mock servers, so they cannot catch Hapi-version drift. `test/integration/hapi18.test.js` runs the adapter against a real Hapi 18 server with a stubbed `appmetrics`, and it is the check to watch for regressions.
+The mock-based suites pass mock servers, so they cannot catch Hapi-version drift. `test/integration/hapi.test.js` runs the adapter against real `@hapi/hapi` 21 and `hapi` 18 servers with a stubbed `appmetrics`, and it is the check to watch for regressions.
 
 The published `1.0.5` tarball is a different file: it pins `hapi@16.0.0`, `inert@4.2.1` and `appmetrics-dash@^3.4.0`, and uses callback-style calls. Treat the repository and the npm package as separate artifacts.
 
@@ -196,7 +198,7 @@ The `deploy` job in `ci.yml` is guarded by `github.ref == 'refs/heads/main'`; th
 
 ## Limitations
 
-- **Hapi 18 only.** The adapter targets Hapi 18 and depends on `server.listener`, which Hapi 18 still exposes.
+- **`@hapi/hapi` 21 and Hapi 18 only.** Other versions are not tested. The adapter depends on `server.listener`, which both expose.
 - **No auth layer.** Metrics, profiling and heap dumps are available to anyone who reaches the route.
 - **Live only.** No history, retention or persistence; buffers live in process memory and are reset on restart.
 - **Module-level state.** `io`, the latest events, aggregation buffers, the rate-limit map and the profiling flag are module variables, so two `monitor()` calls in one process share aggregation state.
